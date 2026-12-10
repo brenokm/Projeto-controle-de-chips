@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Controle de Chips POS</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #f0f2f5;
+      color: #1f2937;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #1e40af, #3b82f6);
+      color: white;
+      padding: 20px 30px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    }
+
+    .header h1 {
+      font-size: 24px;
+      font-weight: 600;
+    }
+
+    .header p {
+      opacity: 0.9;
+      margin-top: 4px;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .kpi {
+      background: white;
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+
+    .kpi h3 {
+      font-size: 13px;
+      color: #6b7280;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .kpi .value {
+      font-size: 26px;
+      font-weight: 700;
+      margin: 8px 0 4px;
+    }
+
+    .kpi .trend {
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .trend.up {
+      color: #10b981;
+    }
+
+    .trend.down {
+      color: #ef4444;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+
+    .card h3 {
+      font-size: 16px;
+      margin-bottom: 12px;
+      font-weight: 600;
+    }
+
+    .full {
+      grid-column: 1 / -1;
+    }
+
+    #map {
+      height: 420px;
+      border-radius: 10px;
+      margin-top: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th,
+    td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid #e5e7eb;
+    }
+
+    th {
+      background: #f9fafb;
+      font-weight: 600;
+      color: #374151;
+    }
+
+    .status-Ativo {
+      color: #059669;
+      font-weight: 600;
+    }
+
+    .status-Suspenso {
+      color: #dc2626;
+      font-weight: 600;
+    }
+
+    .status-Offline {
+      color: #d97706;
+      font-weight: 600;
+    }
+
+    .status-Estoque {
+      color: #4f46e5;
+      font-weight: 600;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin: 20px 0 10px;
+    }
+
+    .tab {
+      padding: 8px 16px;
+      background: white;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 14px;
+      border: 1px solid #e5e7eb;
+    }
+
+    .tab.active {
+      background: #1e40af;
+      color: white;
+      border-color: #1e40af;
+    }
+
+    .section {
+      display: none;
+    }
+
+    .section.active {
+      display: block;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    input,
+    select,
+    button {
+      padding: 10px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+
+    button {
+      background: #1e40af;
+      color: white;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    button:hover {
+      background: #1e3a8a;
+    }
+
+    .progress {
+      height: 8px;
+      background: #e5e7eb;
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    .progress-bar {
+      height: 100%;
+      border-radius: 4px;
+    }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      margin-top: 10px;
+      font-size: 13px;
+      flex-wrap: wrap;
+    }
+
+    .legend span {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+    }
+
+    @media (max-width: 900px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+
+      #map {
+        height: 320px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="header">
+    <h1>Dashboard de Controle de Chips POS</h1>
+    <p>Monitoramento de status, consumo, custos, pagamentos e localização dos terminais</p>
+  </div>
+  <div class="container">
+    <div class="tabs">
+      <div class="tab active" onclick="showTab('dash')">Visão Geral</div>
+      <div class="tab" onclick="showTab('chips')">Chips & Terminais</div>
+      <div class="tab" onclick="showTab('pags')">Pagamentos</div>
+    </div>
+
+    <!-- Visão Geral -->
+    <div id="dash" class="section active">
+      <div class="kpis" id="kpis"></div>
+      <div class="grid">
+        <div class="card">
+          <h3>Status dos Chips</h3><canvas id="chartStatus"></canvas>
+        </div>
+        <div class="card">
+          <h3>Pagamentos por Terminal</h3><canvas id="chartPagamentos"></canvas>
+        </div>
+      </div>
+      <div class="card full">
+        <h3>Mapa de Localização dos Chips</h3>
+        <div class="legend">
+          <span>
+            <div class="dot" style="background:#10b981"></div> Ativo
+          </span>
+          <span>
+            <div class="dot" style="background:#ef4444"></div> Suspenso
+          </span>
+          <span>
+            <div class="dot" style="background:#f59e0b"></div> Offline
+          </span>
+          <span>
+            <div class="dot" style="background:#6366f1"></div> Estoque (Serra - ES)
+          </span>
+        </div>
+        <div id="map"></div>
+      </div>
+      <div class="grid">
+        <div class="card">
+          <h3>Consumo vs Franquia</h3><canvas id="chartConsumo"></canvas>
+        </div>
+        <div class="card">
+          <h3>Tendência de Pagamentos</h3><canvas id="chartTendencia"></canvas>
+        </div>
+      </div>
+      <div class="card full">
+        <h3>Lista Completa de Chips</h3>
+        <table id="tabelaChips">
+          <thead>
+            <tr>
+              <th>Serial</th>
+              <th>ICCID</th>
+              <th>Operadora</th>
+              <th>Status</th>
+              <th>Consumo</th>
+              <th>% Franquia</th>
+              <th>Custo</th>
+              <th>Local</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Chips -->
+    <div id="chips" class="section">
+      <div class="card">
+        <h3>Adicionar Novo Chip</h3>
+        <div class="form-grid">
+          <input id="iccid" placeholder="ICCID">
+          <select id="operadora">
+            <option>Vivo</option>
+            <option>Claro</option>
+            <option>TIM</option>
+            <option>Multioperadora</option>
+            <option>Outra</option>
+          </select>
+          <input id="numero" placeholder="Número">
+          <select id="status" onchange="verificarEstoqueForm()">
+            <option>Ativo</option>
+            <option>Suspenso</option>
+            <option>Offline</option>
+            <option>Estoque</option>
+          </select>
+          <input id="consumo" type="number" placeholder="Consumo (MB)" value="0">
+          <input id="franquia" type="number" placeholder="Franquia (MB)" value="100">
+          <input id="custo" type="number" step="0.01" placeholder="Custo mensal (R$)" value="29.90">
+          <input id="modelo" placeholder="Modelo" value="Pax A920">
+          <input id="serial" placeholder="Serial do Terminal">
+          <select id="cidade">
+            <option value="-9.9747,-67.8100">Rio Branco - AC</option>
+            <option value="-9.6658,-35.7353">Maceió - AL</option>
+            <option value="0.0349,-51.0694">Macapá - AP</option>
+            <option value="-3.1190,-60.0217">Manaus - AM</option>
+            <option value="-12.9714,-38.5014">Salvador - BA</option>
+            <option value="-3.7172,-38.5433">Fortaleza - CE</option>
+            <option value="-15.7801,-47.9292">Brasília - DF</option>
+            <option value="-20.1286,-40.3078">Serra - ES (Estoque)</option>
+            <option value="-20.3155,-40.3128">Vitória - ES</option>
+            <option value="-16.6869,-49.2648">Goiânia - GO</option>
+            <option value="-2.5307,-44.3068">São Luís - MA</option>
+            <option value="-15.6014,-56.0979">Cuiabá - MT</option>
+            <option value="-20.4697,-54.6201">Campo Grande - MS</option>
+            <option value="-19.9167,-43.9345">Belo Horizonte - MG</option>
+            <option value="-1.4558,-48.4902">Belém - PA</option>
+            <option value="-7.1153,-34.8610">João Pessoa - PB</option>
+            <option value="-25.4284,-49.2733">Curitiba - PR</option>
+            <option value="-8.0476,-34.8770">Recife - PE</option>
+            <option value="-5.0920,-42.8038">Teresina - PI</option>
+            <option value="-22.9068,-43.1729">Rio de Janeiro - RJ</option>
+            <option value="-5.7945,-35.2110">Natal - RN</option>
+            <option value="-30.0346,-51.2177">Porto Alegre - RS</option>
+            <option value="-8.7619,-63.9039">Porto Velho - RO</option>
+            <option value="2.8235,-60.6758">Boa Vista - RR</option>
+            <option value="-27.5954,-48.5480">Florianópolis - SC</option>
+            <option value="-23.5505,-46.6333" selected>São Paulo - SP</option>
+            <option value="-10.9472,-37.0731">Aracaju - SE</option>
+            <option value="-10.1689,-48.3317">Palmas - TO</option>
+          </select>
+          <input id="local" placeholder="Nome do local (ex: Loja Centro)">
+          <button onclick="adicionarChip()">Adicionar</button>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h3>Atualizar Status e Consumo</h3>
+        <div id="listaUpdate"></div>
+      </div>
+    </div>
+
+    <!-- Pagamentos -->
+    <div id="pags" class="section">
+      <div class="card">
+        <h3>Registrar Novo Pagamento</h3>
+        <div class="form-grid">
+          <select id="chipPagamento"></select>
+          <input id="valor" type="number" step="0.01" placeholder="Valor (R$)" value="150">
+          <select id="tipo">
+            <option>Crédito</option>
+            <option>Débito</option>
+            <option>Pix</option>
+            <option>Voucher</option>
+          </select>
+          <select id="statusPag">
+            <option>Aprovado</option>
+            <option>Negado</option>
+            <option>Pendente</option>
+          </select>
+          <button onclick="adicionarPagamento()">Registrar</button>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h3>Histórico de Pagamentos</h3>
+        <table id="tabelaPags">
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Terminal</th>
+              <th>Valor</th>
+              <th>Tipo</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SERRA_ES = { lat: -20.1286, lng: -40.3078, nome: "Estoque - Serra - ES" };
+
+    let chips = JSON.parse(localStorage.getItem('chips_v3')) || [
+      { id: 1, iccid: "8955012345678901234", operadora: "Vivo", numero: "11999990001", status: "Ativo", consumo: 45.2, franquia: 100, custo: 29.90, modelo: "Pax A920", serial: "POS001", local: "Loja Centro", lat: -23.5505, lng: -46.6333 },
+      { id: 2, iccid: "8955012345678901235", operadora: "Claro", numero: "11999990002", status: "Ativo", consumo: 78.5, franquia: 100, custo: 25.00, modelo: "Ingenico", serial: "POS002", local: "Loja Norte", lat: -23.4800, lng: -46.6300 },
+      { id: 3, iccid: "8955012345678901236", operadora: "TIM", numero: "11999990003", status: "Suspenso", consumo: 12, franquia: 50, custo: 19.90, modelo: "Pax A910", serial: "POS003", local: "Delivery SP", lat: -23.5505, lng: -46.6333 },
+      { id: 4, iccid: "8955012345678901237", operadora: "Vivo", numero: "11999990004", status: "Offline", consumo: 95, franquia: 100, custo: 29.90, modelo: "Stone", serial: "POS004", local: "Eventos RJ", lat: -22.9068, lng: -43.1729 },
+      { id: 5, iccid: "8955012345678901238", operadora: "Multi", numero: "11999990005", status: "Ativo", consumo: 30.1, franquia: 200, custo: 45.00, modelo: "Cielo LIO", serial: "POS005", local: "Loja Sul", lat: -30.0346, lng: -51.2177 },
+      { id: 6, iccid: "8955012345678901239", operadora: "Claro", numero: "11999990006", status: "Ativo", consumo: 62.4, franquia: 100, custo: 27.50, modelo: "Pax A920", serial: "POS006", local: "Loja Leste", lat: -19.9167, lng: -43.9345 },
+      { id: 7, iccid: "8955012345678901240", operadora: "Vivo", numero: "11999990007", status: "Ativo", consumo: 18.7, franquia: 50, custo: 19.90, modelo: "Ingenico", serial: "POS007", local: "Delivery BH", lat: -19.9167, lng: -43.9345 },
+      { id: 8, iccid: "8955012345678901241", operadora: "TIM", numero: "11999990008", status: "Offline", consumo: 8.2, franquia: 100, custo: 22.00, modelo: "Stone", serial: "POS008", local: "Loja Curitiba", lat: -25.4284, lng: -49.2733 },
+      { id: 9, iccid: "8955012345678901242", operadora: "Vivo", numero: "27999990009", status: "Estoque", consumo: 0, franquia: 100, custo: 29.90, modelo: "Pax A920", serial: "POS009", local: "Estoque - Serra - ES", lat: -20.1286, lng: -40.3078 },
+      { id: 10, iccid: "8955012345678901243", operadora: "Claro", numero: "27999990010", status: "Estoque", consumo: 0, franquia: 100, custo: 25.00, modelo: "Ingenico", serial: "POS010", local: "Estoque - Serra - ES", lat: -20.1286, lng: -40.3078 }
+    ];
+
+    let pagamentos = JSON.parse(localStorage.getItem('pagamentos_v3')) || [
+      { data: "2026-12-04", chipId: 1, valor: 320, tipo: "Crédito", status: "Aprovado" },
+      { data: "2026-12-05", chipId: 2, valor: 185, tipo: "Débito", status: "Aprovado" },
+      { data: "2026-12-06", chipId: 1, valor: 450, tipo: "Pix", status: "Aprovado" },
+      { data: "2026-12-07", chipId: 5, valor: 210, tipo: "Crédito", status: "Aprovado" },
+      { data: "2026-12-08", chipId: 2, valor: 95, tipo: "Débito", status: "Aprovado" },
+      { data: "2026-12-09", chipId: 6, valor: 380, tipo: "Crédito", status: "Aprovado" },
+      { data: "2026-12-10", chipId: 1, valor: 150, tipo: "Crédito", status: "Aprovado" },
+      { data: "2026-12-10", chipId: 1, valor: 89.50, tipo: "Débito", status: "Aprovado" },
+      { data: "2026-12-10", chipId: 2, valor: 230, tipo: "Pix", status: "Aprovado" },
+      { data: "2026-12-10", chipId: 5, valor: 175, tipo: "Crédito", status: "Aprovado" }
+    ];
+
+    let charts = {};
+    let map, markers = [];
+
+    function save() {
+      localStorage.setItem('chips_v3', JSON.stringify(chips));
+      localStorage.setItem('pagamentos_v3', JSON.stringify(pagamentos));
+    }
+
+    function showTab(id) {
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      event.target.classList.add('active');
+      render();
+      if (id === 'dash') setTimeout(initMap, 100);
+    }
+
+    function getColor(status) {
+      if (status === 'Ativo') return '#10b981';
+      if (status === 'Suspenso') return '#ef4444';
+      if (status === 'Estoque') return '#6366f1';
+      return '#f59e0b';
+    }
+
+    function verificarEstoqueForm() {
+      const status = document.getElementById('status').value;
+      const cidadeSelect = document.getElementById('cidade');
+      const localInput = document.getElementById('local');
+      if (status === 'Estoque') {
+        cidadeSelect.value = `${SERRA_ES.lat},${SERRA_ES.lng}`;
+        if (!localInput.value) localInput.value = SERRA_ES.nome;
+      }
+    }
+
+    function initMap() {
+      if (map) map.remove();
+      map = L.map('map').setView([-15.7801, -47.9292], 4);
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO'
+      }).addTo(map);
+
+      markers.forEach(m => map.removeLayer(m));
+      markers = [];
+
+      chips.forEach(c => {
+        if (c.lat && c.lng) {
+          const marker = L.circleMarker([c.lat, c.lng], {
+            radius: 10,
+            fillColor: getColor(c.status),
+            color: '#fff',
+            weight: 2,
+            opacity: 1,
+            fillOpacity: 0.9
+          }).addTo(map);
+          marker.bindPopup(`
+        <strong>${c.serial}</strong><br>
+        ${c.local}<br>
+        Status: <b style="color:${getColor(c.status)}">${c.status}</b><br>
+        Consumo: ${c.consumo} MB / ${c.franquia} MB<br>
+        Operadora: ${c.operadora}
+      `);
+          markers.push(marker);
+        }
+      });
+    }
+
+    function render() {
+      const ativos = chips.filter(c => c.status === 'Ativo').length;
+      const estoque = chips.filter(c => c.status === 'Estoque').length;
+      const consumoTotal = chips.reduce((s, c) => s + Number(c.consumo), 0);
+      const custoTotal = chips.reduce((s, c) => s + Number(c.custo), 0);
+      const totalPag = pagamentos.reduce((s, p) => s + Number(p.valor), 0);
+      const mediaPag = pagamentos.length ? totalPag / pagamentos.length : 0;
+
+      document.getElementById('kpis').innerHTML = `
+    <div class="kpi"><h3>Total de Chips</h3><div class="value">${chips.length}</div><div class="trend up">+2 este mês</div></div>
+    <div class="kpi"><h3>Ativos</h3><div class="value">${ativos}</div><div class="trend up">${((ativos / chips.length) * 100).toFixed(0)}% online</div></div>
+    <div class="kpi"><h3>Em Estoque</h3><div class="value">${estoque}</div><div style="font-size:12px; color:#6366f1; font-weight:600;">Serra - ES</div></div>
+    <div class="kpi"><h3>Consumo Total</h3><div class="value">${consumoTotal.toFixed(0)} MB</div></div>
+    <div class="kpi"><h3>Custo Mensal</h3><div class="value">R$ ${custoTotal.toFixed(0)}</div></div>
+    <div class="kpi"><h3>Total Pagamentos</h3><div class="value">R$ ${totalPag.toFixed(0)}</div><div class="trend up">+12%</div></div>
+    <div class="kpi"><h3>Ticket Médio</h3><div class="value">R$ ${mediaPag.toFixed(0)}</div></div>
+  `;
+
+      document.querySelector('#tabelaChips tbody').innerHTML = chips.map(c => {
+        const pct = ((c.consumo / c.franquia) * 100).toFixed(0);
+        const color = pct > 80 ? '#ef4444' : pct > 50 ? '#f59e0b' : '#10b981';
+        return `<tr>
+      <td><strong>${c.serial}</strong></td>
+      <td>${c.iccid.slice(0, 12)}...</td>
+      <td>${c.operadora}</td>
+      <td class="status-${c.status}">${c.status}</td>
+      <td>${c.consumo} MB</td>
+      <td>${pct}% <div class="progress"><div class="progress-bar" style="width:${Math.min(pct, 100)}%;background:${color}"></div></div></td>
+      <td>R$ ${Number(c.custo).toFixed(2)}</td>
+      <td>${c.local}</td>
+    </tr>`;
+      }).join('');
+
+      document.getElementById('chipPagamento').innerHTML = chips.map(c => `<option value="${c.id}">${c.serial} - ${c.local}</option>`).join('');
+
+      document.querySelector('#tabelaPags tbody').innerHTML = pagamentos.slice().reverse().map(p => {
+        const chip = chips.find(c => c.id == p.chipId) || {};
+        return `<tr>
+      <td>${p.data}</td>
+      <td>${chip.serial || '-'}</td>
+      <td>R$ ${Number(p.valor).toFixed(2)}</td>
+      <td>${p.tipo}</td>
+      <td>${p.status}</td>
+    </tr>`;
+      }).join('');
+
+      document.getElementById('listaUpdate').innerHTML = chips.map(c => `
+    <div style="display:flex; align-items:center; gap:12px; padding:10px; border-bottom:1px solid #eee; flex-wrap:wrap;">
+      <strong style="width:80px">${c.serial}</strong>
+      <select id="st${c.id}" style="width:130px">
+        <option ${c.status == 'Ativo' ? 'selected' : ''}>Ativo</option>
+        <option ${c.status == 'Suspenso' ? 'selected' : ''}>Suspenso</option>
+        <option ${c.status == 'Offline' ? 'selected' : ''}>Offline</option>
+        <option ${c.status == 'Estoque' ? 'selected' : ''}>Estoque</option>
+      </select>
+      <input id="cons${c.id}" type="number" value="${c.consumo}" style="width:100px">
+      <button onclick="atualizar(${c.id})" style="padding:8px 12px">Atualizar</button>
+    </div>
+  `).join('');
+
+      renderCharts();
+      if (document.getElementById('dash').classList.contains('active')) {
+        setTimeout(initMap, 100);
+      }
+    }
+
+    function renderCharts() {
+      const statusCount = { Ativo: 0, Suspenso: 0, Offline: 0, Estoque: 0 };
+      chips.forEach(c => statusCount[c.status] = (statusCount[c.status] || 0) + 1);
+      if (charts.status) charts.status.destroy();
+      charts.status = new Chart(document.getElementById('chartStatus'), {
+        type: 'doughnut',
+        data: {
+          labels: Object.keys(statusCount),
+          datasets: [{ data: Object.values(statusCount), backgroundColor: ['#10b981', '#ef4444', '#f59e0b', '#6366f1'] }]
+        },
+        options: { plugins: { legend: { position: 'bottom' } } }
+      });
+
+      const porTerminal = {};
+      pagamentos.forEach(p => {
+        const chip = chips.find(c => c.id == p.chipId);
+        const key = chip ? chip.serial : 'Outros';
+        porTerminal[key] = (porTerminal[key] || 0) + Number(p.valor);
+      });
+      if (charts.pag) charts.pag.destroy();
+      charts.pag = new Chart(document.getElementById('chartPagamentos'), {
+        type: 'bar',
+        data: {
+          labels: Object.keys(porTerminal),
+          datasets: [{ label: 'R$', data: Object.values(porTerminal), backgroundColor: '#3b82f6' }]
+        },
+        options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+      });
+
+      if (charts.consumo) charts.consumo.destroy();
+      charts.consumo = new Chart(document.getElementById('chartConsumo'), {
+        type: 'bar',
+        data: {
+          labels: chips.map(c => c.serial),
+          datasets: [
+            { label: 'Consumo (MB)', data: chips.map(c => c.consumo), backgroundColor: '#60a5fa' },
+            { label: 'Franquia (MB)', data: chips.map(c => c.franquia), backgroundColor: '#d1d5db' }
+          ]
+        },
+        options: { scales: { y: { beginAtZero: true } } }
+      });
+
+      const porDia = {};
+      pagamentos.forEach(p => {
+        porDia[p.data] = (porDia[p.data] || 0) + Number(p.valor);
+      });
+      const dias = Object.keys(porDia).sort();
+      if (charts.tend) charts.tend.destroy();
+      charts.tend = new Chart(document.getElementById('chartTendencia'), {
+        type: 'line',
+        data: {
+          labels: dias,
+          datasets: [{ label: 'Pagamentos (R$)', data: dias.map(d => porDia[d]), borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.1)', fill: true, tension: 0.3 }]
+        },
+        options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+      });
+    }
+
+    function adicionarChip() {
+      const statusVal = document.getElementById('status').value;
+      const coords = document.getElementById('cidade').value.split(',');
+      const isEstoque = statusVal === 'Estoque';
+
+      chips.push({
+        id: Date.now(),
+        iccid: document.getElementById('iccid').value || 'Novo',
+        operadora: document.getElementById('operadora').value,
+        numero: document.getElementById('numero').value,
+        status: statusVal,
+        consumo: Number(document.getElementById('consumo').value),
+        franquia: Number(document.getElementById('franquia').value),
+        custo: Number(document.getElementById('custo').value),
+        modelo: document.getElementById('modelo').value,
+        serial: document.getElementById('serial').value || 'POS' + (chips.length + 1),
+        local: isEstoque ? (document.getElementById('local').value || SERRA_ES.nome) : (document.getElementById('local').value || 'Novo Local'),
+        lat: isEstoque ? SERRA_ES.lat : parseFloat(coords[0]),
+        lng: isEstoque ? SERRA_ES.lng : parseFloat(coords[1])
+      });
+      save();
+      render();
+      alert('Chip adicionado!');
+    }
+
+    function atualizar(id) {
+      const chip = chips.find(c => c.id === id);
+      const novoStatus = document.getElementById('st' + id).value;
+      chip.status = novoStatus;
+      chip.consumo = Number(document.getElementById('cons' + id).value);
+
+      if (novoStatus === 'Estoque') {
+        chip.lat = SERRA_ES.lat;
+        chip.lng = SERRA_ES.lng;
+        chip.local = SERRA_ES.nome;
+      }
+
+      save();
+      render();
+    }
+
+    function adicionarPagamento() {
+      pagamentos.push({
+        data: new Date().toISOString().slice(0, 10),
+        chipId: document.getElementById('chipPagamento').value,
+        valor: Number(document.getElementById('valor').value),
+        tipo: document.getElementById('tipo').value,
+        status: document.getElementById('statusPag').value
+      });
+      save();
+      render();
+      alert('Pagamento registrado!');
+    }
+
+    render();
+  </script>
+</body>
+
+</html>
